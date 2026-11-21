@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <title>Kopyala Pano</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <header>
+    <h1>📋 Kopyala Pano</h1>
+    <div class="header-actions">
+      <button id="exportBtn" class="icon-btn" title="Dışa aktar (JSON)">⬇</button>
+      <button id="importBtn" class="icon-btn" title="İçe aktar (JSON)">⬆</button>
+      <input type="file" id="importFile" accept="application/json" hidden>
+    </div>
+  </header>
+
+  <form id="addForm">
+    <input id="titleInput" type="text" placeholder="Başlık (isteğe bağlı)" maxlength="80">
+    <textarea id="textInput" rows="3" placeholder="Kaydedilecek metin…" required></textarea>
+    <div class="form-row">
+      <button type="button" id="pasteBtn" class="secondary">Panodan yapıştır</button>
+      <button type="button" id="cancelEditBtn" class="secondary" hidden>Vazgeç</button>
+      <button type="submit" id="saveBtn" class="primary">Kaydet</button>
+    </div>
+  </form>
+
+  <input id="search" type="search" placeholder="Ara…">
+
+  <ul id="list"></ul>
+  <p id="empty" class="empty" hidden>Henüz kayıt yok. Yukarıdan ekle ya da bir sayfada metin seçip sağ tıkla → “Kopyala Pano'ya kaydet”.</p>
+
+  <div id="toast" class="toast" hidden></div>
+
+  <script src="popup.js"></script>
+</body>
+</html>
