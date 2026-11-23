@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Kopyala Pano – Paylaşım</title>
+  <meta name="description" content="Kopyala Pano ile paylaşılan kayıtlar. Tek tıkla kopyala.">
+  <link rel="icon" href="../icons/icon32.png">
+  <style>
+    :root {
+      --bg: #f6f7f9; --card: #ffffff; --border: #e2e4e9; --text: #1c1e21;
+      --muted: #6b7280; --accent: #2563eb; --success: #16a34a; --danger: #dc2626;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root { --bg: #111214; --card: #1c1d21; --border: #30333a; --text: #e8e9ec; --muted: #9ca3af; --accent: #3b82f6; }
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+    main { max-width: 680px; margin: 0 auto; padding: 32px 16px 64px; }
+    .brand { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 13px; text-decoration: none; }
+    .brand img { width: 20px; height: 20px; }
+    h1 { font-size: 24px; margin: 12px 0 4px; overflow-wrap: anywhere; }
+    .sub { color: var(--muted); margin: 0 0 20px; }
+    .toolbar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+    button { font: inherit; cursor: pointer; border-radius: 10px; border: 1px solid var(--border); background: var(--card); color: var(--text); padding: 8px 14px; }
+    button:hover { border-color: var(--accent); }
+    .primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+    ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+    .item { display: flex; align-items: stretch; background: var(--card); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
+    .item-body { flex: 1; min-width: 0; padding: 12px 14px; cursor: pointer; }
+    .item-body:hover { background: rgba(37, 99, 235, .06); }
+    .item.copied .item-body { background: rgba(22, 163, 74, .14); }
+    .title { font-weight: 600; display: block; margin-bottom: 2px; overflow-wrap: anywhere; }
+    .text { white-space: pre-wrap; overflow-wrap: anywhere; color: var(--muted); }
+    .item button { border: none; border-left: 1px solid var(--border); border-radius: 0; flex-shrink: 0; min-width: 88px; }
+    .notice { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 16px; color: var(--muted); }
+    .notice strong { color: var(--text); }
+    .hint { margin-top: 28px; font-size: 13px; color: var(--muted); }
+    .hint a { color: var(--accent); }
+    .toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--success); color: #fff; padding: 8px 18px; border-radius: 999px; font-weight: 600; box-shadow: 0 4px 14px rgba(0,0,0,.2); }
+    #kp-ext-slot:empty { display: none; }
+  </style>
+</head>
+<body>
+  <main>
+    <a class="brand" href="https://github.com/AliOlkac/kopyala-pano"><img src="../icons/icon48.png" alt="">Kopyala Pano</a>
+
+    <div id="content" hidden>
+      <h1 id="name">Paylaşılan kayıtlar</h1>
+      <p class="sub" id="count"></p>
+      <div class="toolbar">
+        <span id="kp-ext-slot"></span>
+        <button id="copyAllBtn">Tümünü kopyala</button>
+        <button id="copyCodeBtn">Paylaşım kodunu kopyala</button>
+      </div>
+      <ul id="list"></ul>
+    </div>
+
+    <div id="error" class="notice" hidden></div>
+
+    <p class="hint">
+      Bir kayda tıklaman yeterli, panoya kopyalanır.
+      Bu kayıtları kalıcı olarak saklamak için <a href="https://github.com/AliOlkac/kopyala-pano">Kopyala Pano eklentisini</a> kur:
+      eklenti kuruluysa bu sayfada <strong>“Panoma ekle”</strong> butonu çıkar. Kodu da eklentideki <strong>📥 İçe al</strong> bölümüne yapıştırabilirsin.
+      Kayıtlar linkin kendisinde saklanır, hiçbir sunucuya gönderilmez.
+    </p>
+  </main>
+  <div id="toast" class="toast" hidden></div>
+
+  <script src="../codec.js"></script>
+  <script>
+    const $ = (id) => document.getElementById(id);
+    let data = null;
+
+    let toastTimer;
+    function toast(msg, error = false) {
+      const t = $("toast");
+      t.textContent = msg;
+      t.style.background = error ? "var(--danger)" : "var(--success)";
+      t.hidden = false;
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => (t.hidden = true), 1400);
+    }
+
+    async function copy(text, msg = "Kopyalandı ✓") {
+      try {
+        await navigator.clipboard.writeText(text);
+      } catch {
+        const ta = document.createElement("textarea");
+        ta.value = text;
+        document.body.append(ta);
+        ta.select();
+        document.execCommand("copy");
+        ta.remove();
+      }
+      toast(msg);
+    }
+
+    function showError(html) {
+      $("content").hidden = true;
+      $("error").innerHTML = html;
+      $("error").hidden = false;
+    }
+
+    async function show() {
+      const code = KPCodec.extractCode(location.hash);
+      if (!code) {
+        return showError("<strong>Bu linkte paylaşılmış kayıt yok.</strong><br>Kopyala Pano eklentisinde “🔗 Paylaş” ile oluşturulan bir link açman gerekiyor.");
+      }
+      try {
+        data = await KPCodec.decode(code);
+      } catch {
+        return showError("<strong>Link bozuk ya da eksik kopyalanmış.</strong><br>Linkin tamamını kopyaladığından emin ol.");
+      }
+      $("error").hidden = true;
+      $("content").hidden = false;
+      document.title = (data.name || "Paylaşılan kayıtlar") + " – Kopyala Pano";
+      $("name").textContent = data.name || "Paylaşılan kayıtlar";
+      $("count").textContent = `${data.items.length} kayıt · tıkla, kopyala`;
+
+      const list = $("list");
+      list.replaceChildren();
+      for (const it of data.items) {
+        const li = document.createElement("li");
+        li.className = "item";
+        const body = document.createElement("div");
+        body.className = "item-body";
+        body.title = "Kopyalamak için tıkla";
+        if (it.title) {
+          const t = document.createElement("span");
+          t.className = "title";
+          t.textContent = it.title;
+          body.append(t);
+        }
+        const p = document.createElement("div");
+        p.className = "text";
+        p.textContent = it.text;
+        body.append(p);
+        const btn = document.createElement("button");
+        btn.textContent = "Kopyala";
+        const doCopy = () => {
+          copy(it.text);
+          li.classList.add("copied");
+          setTimeout(() => li.classList.remove("copied"), 700);
+        };
+        body.addEventListener("click", doCopy);
+        btn.addEventListener("click", doCopy);
+        li.append(body, btn);
+        list.append(li);
+      }
+    }
+
+    $("copyAllBtn").addEventListener("click", () => {
+      if (!data) return;
+      const all = data.items.map((it) => (it.title ? `${it.title}\n${it.text}` : it.text)).join("\n\n");
+      copy(all, "Tümü kopyalandı ✓");
+    });
+    $("copyCodeBtn").addEventListener("click", () => {
+      const code = KPCodec.extractCode(location.hash);
+      if (code) copy(code, "Paylaşım kodu kopyalandı ✓");
+    });
+
+    window.addEventListener("hashchange", show);
+    show();
+  </script>
+</body>
+</html>

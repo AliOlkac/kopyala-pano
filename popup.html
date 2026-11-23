@@ -9,12 +9,15 @@
   <header>
     <h1>📋 Kopyala Pano</h1>
     <div class="header-actions">
-      <button id="exportBtn" class="icon-btn" title="Dışa aktar (JSON)">⬇</button>
-      <button id="importBtn" class="icon-btn" title="İçe aktar (JSON)">⬆</button>
+      <button id="shareModeBtn" class="pill" title="Kayıtları link ile paylaş">🔗 Paylaş</button>
+      <button id="receiveBtn" class="pill" title="Paylaşım linki ya da kodu ile kayıt al">📥 İçe al</button>
+      <button id="exportBtn" class="icon-btn" title="Yedek indir (JSON)">⬇</button>
+      <button id="importBtn" class="icon-btn" title="Yedek yükle (JSON)">⬆</button>
       <input type="file" id="importFile" accept="application/json" hidden>
     </div>
   </header>
 
+  <!-- Yeni kayıt -->
   <form id="addForm">
     <input id="titleInput" type="text" placeholder="Başlık (isteğe bağlı)" maxlength="80">
     <textarea id="textInput" rows="3" placeholder="Kaydedilecek metin…" required></textarea>
@@ -25,6 +28,45 @@
     </div>
   </form>
 
+  <!-- Paylaşım: seçim çubuğu -->
+  <section id="sharePanel" class="panel" hidden>
+    <div class="panel-head">
+      <strong>Paylaşılacakları seç</strong>
+      <button id="shareCloseBtn" class="icon-btn" title="Kapat">✕</button>
+    </div>
+    <input id="shareName" type="text" placeholder="Paylaşım adı (isteğe bağlı, örn. Müşteri cevapları)" maxlength="80">
+    <div class="form-row">
+      <button type="button" id="selectAllBtn" class="secondary">Tümünü seç</button>
+      <button type="button" id="createLinkBtn" class="primary" disabled>Link oluştur (0)</button>
+    </div>
+    <div id="shareResult" hidden>
+      <label class="small">Paylaşım linki — açan herkes kayıtları görüp tek tıkla kopyalayabilir:</label>
+      <div class="copy-field"><input id="shareLink" readonly><button id="copyLinkBtn" class="primary">Kopyala</button></div>
+      <label class="small">Paylaşım kodu — Kopyala Pano kullanan biri “İçe al”a yapıştırabilir:</label>
+      <div class="copy-field"><input id="shareCode" readonly><button id="copyCodeBtn" class="secondary">Kopyala</button></div>
+    </div>
+  </section>
+
+  <!-- İçe alma -->
+  <section id="receivePanel" class="panel" hidden>
+    <div class="panel-head">
+      <strong>Paylaşılan kayıtları al</strong>
+      <button id="receiveCloseBtn" class="icon-btn" title="Kapat">✕</button>
+    </div>
+    <textarea id="receiveInput" rows="2" placeholder="Paylaşım linkini ya da KP1. ile başlayan kodu yapıştır"></textarea>
+    <div class="form-row">
+      <button type="button" id="receivePasteBtn" class="secondary">Panodan yapıştır</button>
+      <button type="button" id="previewBtn" class="primary">Önizle</button>
+    </div>
+    <div id="receivePreview" hidden>
+      <p id="receiveTitle" class="small"></p>
+      <ul id="receiveList" class="receive-list"></ul>
+      <div class="form-row">
+        <button type="button" id="addReceivedBtn" class="primary">Seçilenleri ekle</button>
+      </div>
+    </div>
+  </section>
+
   <input id="search" type="search" placeholder="Ara…">
 
   <ul id="list"></ul>
@@ -32,6 +74,7 @@
 
   <div id="toast" class="toast" hidden></div>
 
+  <script src="codec.js"></script>
   <script src="popup.js"></script>
 </body>
 </html>

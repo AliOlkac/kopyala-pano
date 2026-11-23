@@ -1,9 +1,14 @@
 {
   "manifest_version": 3,
   "name": "Kopyala Pano",
-  "version": "1.0.0",
-  "description": "Kaydettiğin metinleri tek tıkla kopyala.",
-  "permissions": ["storage", "contextMenus", "clipboardRead", "clipboardWrite"],
+  "version": "1.1.0",
+  "description": "Kaydettiğin metinleri tek tıkla kopyala, link ile başkalarıyla paylaş.",
+  "permissions": [
+    "storage",
+    "contextMenus",
+    "clipboardRead",
+    "clipboardWrite"
+  ],
   "action": {
     "default_popup": "popup.html",
     "default_title": "Kopyala Pano",
@@ -25,8 +30,22 @@
   },
   "commands": {
     "_execute_action": {
-      "suggested_key": { "default": "Alt+Shift+V" },
+      "suggested_key": {
+        "default": "Alt+Shift+V"
+      },
       "description": "Panoyu aç"
     }
-  }
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://aliolkac.github.io/kopyala-pano/share/*"
+      ],
+      "js": [
+        "codec.js",
+        "content.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ]
 }
