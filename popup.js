@@ -1,126 +1,229 @@
 const $ = (id) => document.getElementById(id);
+const COLORS = KPCodec.COLORS;
+const COLOR_NAMES = { violet: "Mor", blue: "Mavi", teal: "Turkuaz", green: "Yeşil", amber: "Sarı", rose: "Pembe" };
+
 const listEl = $("list");
-const emptyEl = $("empty");
+const scrollEl = $("scroll");
+const searchInput = $("search");
 const form = $("addForm");
 const titleInput = $("titleInput");
 const textInput = $("textInput");
-const searchInput = $("search");
-const saveBtn = $("saveBtn");
-const cancelEditBtn = $("cancelEditBtn");
 
 let items = [];
+let visible = [];
+let activeId = null;
 let editingId = null;
-let shareMode = false;
+let composeColor = "";
+let selecting = false;
 const selected = new Set();
-let received = []; // içe alma önizlemesi
+let received = [];
+let openSheet = null;
+let firstRender = true;
 
-async function load() {
-  const data = await chrome.storage.local.get("items");
-  items = data.items || [];
-  render();
+/* ---------- Yardımcılar ---------- */
+
+function icon(name) {
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("class", "ic");
+  const use = document.createElementNS("http://www.w3.org/2000/svg", "use");
+  use.setAttribute("href", "#i-" + name);
+  svg.append(use);
+  return svg;
 }
+
+function el(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text != null) node.textContent = text;
+  return node;
+}
+
+const lower = (s) => s.toLocaleLowerCase("tr");
 
 async function persist() {
   await chrome.storage.local.set({ items });
 }
 
-function newItem(title, text) {
-  return { id: crypto.randomUUID(), title, text, pinned: false, createdAt: Date.now() };
-}
-
-function sorted(list) {
-  return [...list].sort((a, b) => (b.pinned - a.pinned) || (b.createdAt - a.createdAt));
-}
-
-function visibleItems() {
-  const q = searchInput.value.trim().toLocaleLowerCase("tr");
-  return sorted(items).filter((it) =>
-    !q || it.text.toLocaleLowerCase("tr").includes(q) || (it.title || "").toLocaleLowerCase("tr").includes(q)
-  );
-}
-
-function render() {
-  listEl.replaceChildren();
-  emptyEl.hidden = items.length > 0;
-  document.body.classList.toggle("share-mode", shareMode);
-
-  for (const it of visibleItems()) {
-    const li = document.createElement("li");
-    li.className = "item" + (it.pinned ? " pinned" : "") + (selected.has(it.id) ? " selected" : "");
-
-    const main = document.createElement("button");
-    main.className = "copy-area";
-    main.title = shareMode ? "Seçmek için tıkla" : "Kopyalamak için tıkla";
-
-    if (shareMode) {
-      const cb = document.createElement("span");
-      cb.className = "check";
-      cb.textContent = selected.has(it.id) ? "☑" : "☐";
-      main.append(cb);
-    }
-    const content = document.createElement("span");
-    content.className = "content";
-    if (it.title) {
-      const t = document.createElement("span");
-      t.className = "item-title";
-      t.textContent = it.title;
-      content.append(t);
-    }
-    const body = document.createElement("span");
-    body.className = "item-text";
-    body.textContent = it.text;
-    content.append(body);
-    main.append(content);
-
-    main.addEventListener("click", () => (shareMode ? toggleSelect(it.id) : copy(it.text, main)));
-    li.append(main);
-
-    if (!shareMode) {
-      const actions = document.createElement("div");
-      actions.className = "item-actions";
-      actions.append(
-        actionBtn(it.pinned ? "★" : "☆", it.pinned ? "Sabitlemeyi kaldır" : "Sabitle", () => togglePin(it.id)),
-        actionBtn("🔗", "Bu kaydı paylaş (link kopyalanır)", () => shareSingle(it)),
-        actionBtn("✎", "Düzenle", () => startEdit(it)),
-        actionBtn("🗑", "Sil", () => remove(it.id), "delete")
-      );
-      li.append(actions);
-    }
-    listEl.append(li);
-  }
-  updateShareButton();
-}
-
-function actionBtn(label, title, onClick, extraClass = "") {
-  const b = document.createElement("button");
-  b.className = "icon-btn " + extraClass;
-  b.textContent = label;
-  b.title = title;
-  b.addEventListener("click", onClick);
-  return b;
-}
-
-async function copy(text, el, msg = "Kopyalandı ✓") {
-  try {
-    await navigator.clipboard.writeText(text);
-    if (el) {
-      el.classList.add("copied");
-      setTimeout(() => el.classList.remove("copied"), 600);
-    }
-    toast(msg);
-  } catch {
-    toast("Kopyalanamadı", true);
-  }
+function newItem(title, text, color = "") {
+  return { id: crypto.randomUUID(), title, text, color, pinned: false, createdAt: Date.now() };
 }
 
 let toastTimer;
-function toast(msg, error = false) {
+function toast(msg, { error = false, action = null, duration = 1600 } = {}) {
   const t = $("toast");
-  t.textContent = msg;
-  t.style.background = error ? "var(--danger)" : "var(--success)";
-  t.hidden = false;
+  $("toastMsg").textContent = msg;
+  const btn = $("toastAction");
+  btn.hidden = !action;
+  if (action) {
+    btn.textContent = action.label;
+    btn.onclick = () => { action.run(); t.classList.remove("show"); };
+  }
+  t.classList.toggle("error", error);
+  t.classList.add("show");
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => (t.hidden = true), 1400);
+  toastTimer = setTimeout(() => t.classList.remove("show"), action ? 4500 : duration);
+}
+
+async function writeClipboard(text) {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    toast("Kopyalanamadı", { error: true });
+    return false;
+  }
+}
+
+/* ---------- Liste ---------- */
+
+function query() {
+  return searchInput.value.trim();
+}
+
+function computeVisible() {
+  const q = lower(query());
+  const sorted = [...items].sort((a, b) => (b.pinned - a.pinned) || (b.createdAt - a.createdAt));
+  visible = q ? sorted.filter((it) => lower(it.text).includes(q) || lower(it.title || "").includes(q)) : sorted;
+}
+
+// Eşleşen kısmı vurgular; eşleşme önizlemenin dışındaysa önizlemeyi oraya kaydırır.
+function highlight(node, text, q, shift = false) {
+  node.textContent = "";
+  if (!q) return node.append(text);
+  let idx = lower(text).indexOf(lower(q));
+  if (idx < 0 || lower(text).length !== text.length) return node.append(text);
+  if (shift && idx > 70) {
+    const start = idx - 28;
+    text = "…" + text.slice(start);
+    idx = idx - start + 1;
+  }
+  node.append(text.slice(0, idx), el("mark", "", text.slice(idx, idx + q.length)), text.slice(idx + q.length));
+}
+
+function toolBtn(name, tip, onClick, className = "") {
+  const b = el("button", className);
+  b.type = "button";
+  b.title = tip;
+  b.tabIndex = -1;
+  b.append(icon(name));
+  b.addEventListener("click", (e) => { e.stopPropagation(); onClick(); });
+  return b;
+}
+
+function cardEl(it, i) {
+  const q = query();
+  const card = el("div", "card");
+  card.dataset.id = it.id;
+  card.style.setProperty("--i", Math.min(i, 12));
+  if (it.color) card.dataset.color = it.color;
+  if (!it.title) card.classList.add("untitled");
+  if (it.id === activeId) card.classList.add("active");
+  if (selected.has(it.id)) card.classList.add("selected");
+
+  if (selecting) {
+    const tick = el("span", "tick");
+    tick.append(icon("check"));
+    card.append(tick);
+  } else {
+    card.append(el("span", "stripe"));
+  }
+
+  const body = el("div", "card-body");
+  if (it.title) {
+    const title = el("div", "card-title");
+    if (it.pinned) title.append(icon("star"));
+    const span = el("span");
+    highlight(span, it.title, q);
+    title.append(span);
+    body.append(title);
+  }
+  const text = el("div", "card-text");
+  highlight(text, it.text, q, true);
+  body.append(text);
+  card.append(body);
+
+  if (!selecting) {
+    const tools = el("div", "card-tools");
+    tools.append(
+      toolBtn("star", it.pinned ? "Sabitlemeyi kaldır" : "Sabitle", () => togglePin(it.id), it.pinned ? "on" : ""),
+      toolBtn("link", "Paylaşım linkini kopyala", () => shareSingle(it)),
+      toolBtn("pencil", "Düzenle", () => openCompose(it)),
+      toolBtn("trash", "Sil", () => remove(it.id), "danger")
+    );
+    const badge = el("div", "badge");
+    badge.append(icon("check"), "Kopyalandı");
+    card.append(tools, badge);
+  }
+
+  card.addEventListener("click", () => (selecting ? toggleSelect(it.id) : copyItem(it.id)));
+  card.addEventListener("mousemove", () => setActive(it.id, false));
+  return card;
+}
+
+function render() {
+  computeVisible();
+  if (!visible.some((it) => it.id === activeId)) activeId = visible[0]?.id ?? null;
+
+  listEl.replaceChildren();
+  listEl.classList.toggle("intro", firstRender);
+  document.body.classList.toggle("selecting", selecting);
+
+  const q = query();
+  const pinned = visible.filter((it) => it.pinned);
+  const rest = visible.filter((it) => !it.pinned);
+  let i = 0;
+  const addSection = (label, withStar) => {
+    const s = el("div", "section");
+    if (withStar) s.append(icon("star"));
+    s.append(label);
+    listEl.append(s);
+  };
+  if (pinned.length && !q) addSection("Sabitlenenler", true);
+  for (const it of pinned) listEl.append(cardEl(it, i++));
+  if (pinned.length && rest.length && !q) addSection("Tümü");
+  for (const it of rest) listEl.append(cardEl(it, i++));
+
+  $("empty").hidden = items.length > 0;
+  $("noResult").hidden = !(items.length > 0 && visible.length === 0);
+  $("noResultQuery").textContent = q;
+  $("clearSearch").hidden = !searchInput.value;
+  $("count").textContent = q
+    ? `${visible.length} / ${items.length} kayıt`
+    : items.length ? `${items.length} kayıt` : "Tek tıkla kopyala";
+  updateSelectBar();
+
+  if (firstRender) {
+    firstRender = false;
+    setTimeout(() => listEl.classList.remove("intro"), 900);
+  }
+}
+
+function setActive(id, scroll = true) {
+  if (id === activeId) return;
+  activeId = id;
+  for (const card of listEl.querySelectorAll(".card")) {
+    const on = card.dataset.id === id;
+    card.classList.toggle("active", on);
+    if (on && scroll) card.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }
+}
+
+function moveActive(delta) {
+  if (!visible.length) return;
+  const idx = visible.findIndex((it) => it.id === activeId);
+  const next = Math.max(0, Math.min(visible.length - 1, idx + delta));
+  setActive(visible[next].id);
+}
+
+async function copyItem(id) {
+  const it = items.find((x) => x.id === id);
+  if (!it || !(await writeClipboard(it.text))) return;
+  const card = listEl.querySelector(`.card[data-id="${id}"]`);
+  if (!card) return;
+  card.classList.remove("copied");
+  void card.offsetWidth; // animasyonu yeniden başlat
+  card.classList.add("copied");
+  setTimeout(() => card.classList.remove("copied"), 1300);
 }
 
 async function togglePin(id) {
@@ -132,27 +235,80 @@ async function togglePin(id) {
 }
 
 async function remove(id) {
-  items = items.filter((x) => x.id !== id);
+  const idx = items.findIndex((x) => x.id === id);
+  if (idx < 0) return;
+  const [gone] = items.splice(idx, 1);
   selected.delete(id);
-  if (editingId === id) resetForm();
   await persist();
   render();
+  toast("Kayıt silindi", {
+    action: {
+      label: "Geri al",
+      run: async () => {
+        items.splice(Math.min(idx, items.length), 0, gone);
+        await persist();
+        render();
+      }
+    }
+  });
 }
 
-function startEdit(it) {
-  editingId = it.id;
-  titleInput.value = it.title || "";
-  textInput.value = it.text;
-  saveBtn.textContent = "Güncelle";
-  cancelEditBtn.hidden = false;
-  textInput.focus();
+/* ---------- Alt sayfalar ---------- */
+
+function showSheet(id) {
+  closeMenu();
+  if (openSheet && openSheet !== id) hideSheet(false);
+  openSheet = id;
+  const sheet = $(id);
+  sheet.inert = false;
+  sheet.classList.add("open");
+  $("backdrop").classList.add("show");
 }
 
-function resetForm() {
-  editingId = null;
-  form.reset();
-  saveBtn.textContent = "Kaydet";
-  cancelEditBtn.hidden = true;
+function hideSheet(refocus = true) {
+  if (!openSheet) return;
+  const sheet = $(openSheet);
+  sheet.classList.remove("open");
+  sheet.inert = true;
+  openSheet = null;
+  $("backdrop").classList.remove("show");
+  if (refocus) searchInput.focus();
+}
+
+$("backdrop").addEventListener("click", () => hideSheet());
+for (const b of document.querySelectorAll("[data-close]")) b.addEventListener("click", () => hideSheet());
+
+/* ---------- Yeni / düzenle ---------- */
+
+function buildColorPicker() {
+  const wrap = $("colorPicker");
+  for (const c of ["", ...COLORS]) {
+    const b = el("button");
+    b.type = "button";
+    b.setAttribute("role", "radio");
+    b.title = c ? COLOR_NAMES[c] : "Renksiz";
+    if (c) b.dataset.color = c;
+    b.addEventListener("click", () => setComposeColor(c));
+    wrap.append(b);
+  }
+}
+
+function setComposeColor(c) {
+  composeColor = c;
+  for (const b of $("colorPicker").children) {
+    b.setAttribute("aria-checked", String((b.dataset.color || "") === c));
+  }
+}
+
+function openCompose(it = null, presetText = "") {
+  editingId = it ? it.id : null;
+  $("composeTitle").textContent = it ? "Kaydı düzenle" : "Yeni kayıt";
+  $("saveBtn").firstChild.textContent = it ? "Güncelle " : "Kaydet ";
+  titleInput.value = it ? it.title || "" : "";
+  textInput.value = it ? it.text : presetText;
+  setComposeColor(it ? it.color || "" : "");
+  showSheet("composeSheet");
+  setTimeout(() => (it || presetText ? textInput : titleInput).focus({ preventScroll: true }), 60);
 }
 
 form.addEventListener("submit", async (e) => {
@@ -160,166 +316,278 @@ form.addEventListener("submit", async (e) => {
   const text = textInput.value;
   if (!text.trim()) return;
   const title = titleInput.value.trim();
+  let id = editingId;
 
   if (editingId) {
     const it = items.find((x) => x.id === editingId);
-    if (it) { it.text = text; it.title = title; }
-    toast("Güncellendi ✓");
+    if (it) Object.assign(it, { text, title, color: composeColor });
   } else {
-    items.push(newItem(title, text));
-    toast("Kaydedildi ✓");
+    const it = newItem(title, text, composeColor);
+    id = it.id;
+    items.push(it);
+    searchInput.value = "";
   }
-  resetForm();
   await persist();
+  hideSheet();
+  activeId = id;
   render();
+  listEl.querySelector(".card.active")?.scrollIntoView({ block: "nearest" });
+  toast(editingId ? "Güncellendi" : "Kaydedildi");
+  editingId = null;
 });
 
-textInput.addEventListener("keydown", (e) => {
+form.addEventListener("keydown", (e) => {
   if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) form.requestSubmit();
 });
-cancelEditBtn.addEventListener("click", resetForm);
-searchInput.addEventListener("input", render);
 
 $("pasteBtn").addEventListener("click", async () => {
   try {
     textInput.value = await navigator.clipboard.readText();
     textInput.focus();
   } catch {
-    toast("Panoya erişilemedi", true);
+    toast("Panoya erişilemedi", { error: true });
   }
 });
 
+$("newBtn").addEventListener("click", () => openCompose());
+$("saveQueryBtn").addEventListener("click", () => openCompose(null, query()));
+
 /* ---------- Paylaşma ---------- */
 
-function setShareMode(on) {
-  shareMode = on;
+function setSelecting(on) {
+  selecting = on;
   selected.clear();
-  $("sharePanel").hidden = !on;
-  $("shareResult").hidden = true;
-  form.hidden = on;
-  if (on) closeReceive();
+  $("mainBar").hidden = on;
+  $("selectBar").hidden = !on;
+  $("shareModeBtn").classList.toggle("active", on);
   render();
 }
 
 function toggleSelect(id) {
   selected.has(id) ? selected.delete(id) : selected.add(id);
-  $("shareResult").hidden = true;
-  render();
+  listEl.querySelector(`.card[data-id="${id}"]`)?.classList.toggle("selected", selected.has(id));
+  updateSelectBar();
 }
 
-function updateShareButton() {
-  const btn = $("createLinkBtn");
-  btn.textContent = `Link oluştur (${selected.size})`;
-  btn.disabled = selected.size === 0;
+function updateSelectBar() {
+  $("selectCount").textContent = `${selected.size} seçildi`;
+  $("createLinkBtn").disabled = selected.size === 0;
+  const all = visible.length > 0 && visible.every((it) => selected.has(it.id));
+  $("selectAllBtn").textContent = all ? "Seçimi kaldır" : "Tümünü seç";
 }
 
-$("shareModeBtn").addEventListener("click", () => setShareMode(!shareMode));
-$("shareCloseBtn").addEventListener("click", () => setShareMode(false));
-
+$("shareModeBtn").addEventListener("click", () => {
+  if (!items.length) return toast("Önce bir kayıt ekle");
+  hideSheet(false);
+  setSelecting(!selecting);
+});
+$("cancelSelectBtn").addEventListener("click", () => setSelecting(false));
 $("selectAllBtn").addEventListener("click", () => {
-  const vis = visibleItems();
-  const allSelected = vis.every((it) => selected.has(it.id));
-  for (const it of vis) allSelected ? selected.delete(it.id) : selected.add(it.id);
-  $("shareResult").hidden = true;
+  const all = visible.every((it) => selected.has(it.id));
+  for (const it of visible) all ? selected.delete(it.id) : selected.add(it.id);
   render();
 });
 
-$("createLinkBtn").addEventListener("click", async () => {
-  const chosen = sorted(items).filter((it) => selected.has(it.id));
-  if (!chosen.length) return;
-  const code = await KPCodec.encode(chosen, $("shareName").value.trim());
+function renderQR(text) {
+  const box = $("qr");
+  box.replaceChildren();
+  if (text.length > 1400) {
+    box.textContent = "QR için çok uzun — linki kullan";
+    return;
+  }
+  const qr = qrcode(0, "L");
+  qr.addData(text);
+  qr.make();
+  const n = qr.getModuleCount();
+  let d = "";
+  for (let r = 0; r < n; r++) {
+    for (let c = 0; c < n; c++) {
+      if (qr.isDark(r, c)) d += `M${c + 0.06} ${r + 0.06}h.88v.88h-.88z`;
+    }
+  }
+  const NS = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(NS, "svg");
+  svg.setAttribute("viewBox", `0 0 ${n} ${n}`);
+  const path = document.createElementNS(NS, "path");
+  path.setAttribute("d", d);
+  path.setAttribute("fill", "#16141f");
+  svg.append(path);
+  box.append(svg);
+}
+
+let shareItems = [];
+async function refreshShare() {
+  const code = await KPCodec.encode(shareItems, $("shareName").value.trim());
   const link = KPCodec.linkFor(code);
   $("shareLink").value = link;
-  $("shareCode").value = code;
-  $("shareResult").hidden = false;
-  copy(link, null, "Link kopyalandı ✓");
+  $("shareLink").dataset.code = code;
+  renderQR(link);
+}
+
+$("createLinkBtn").addEventListener("click", async () => {
+  shareItems = visibleOrder().filter((it) => selected.has(it.id));
+  if (!shareItems.length) return;
+  $("shareName").value = "";
+  $("shareInfo").textContent = `${shareItems.length} kayıt bu linkin içinde. Telefonla açmak için QR kodu tarat.`;
+  await refreshShare();
+  showSheet("shareSheet");
 });
 
-$("copyLinkBtn").addEventListener("click", () => copy($("shareLink").value, null, "Link kopyalandı ✓"));
-$("copyCodeBtn").addEventListener("click", () => copy($("shareCode").value, null, "Kod kopyalandı ✓"));
-for (const id of ["shareLink", "shareCode"]) $(id).addEventListener("focus", (e) => e.target.select());
+function visibleOrder() {
+  return [...items].sort((a, b) => (b.pinned - a.pinned) || (b.createdAt - a.createdAt));
+}
+
+let shareNameTimer;
+$("shareName").addEventListener("input", () => {
+  clearTimeout(shareNameTimer);
+  shareNameTimer = setTimeout(refreshShare, 180);
+});
+
+function flashButton(btn, label) {
+  const original = btn.dataset.label || btn.textContent;
+  btn.dataset.label = original;
+  btn.replaceChildren(icon("check"), label);
+  clearTimeout(btn._t);
+  btn._t = setTimeout(() => {
+    btn.textContent = original;
+    if (btn.id === "copyCodeBtn") btn.prepend(icon("copy"));
+  }, 1500);
+}
+
+$("copyLinkBtn").addEventListener("click", async () => {
+  clearTimeout(shareNameTimer);
+  await refreshShare();
+  if (await writeClipboard($("shareLink").value)) flashButton($("copyLinkBtn"), "Kopyalandı");
+});
+$("copyCodeBtn").addEventListener("click", async () => {
+  clearTimeout(shareNameTimer);
+  await refreshShare();
+  if (await writeClipboard($("shareLink").dataset.code)) flashButton($("copyCodeBtn"), "Kod kopyalandı");
+});
+$("shareLink").addEventListener("focus", (e) => e.target.select());
 
 async function shareSingle(it) {
   const code = await KPCodec.encode([it], it.title || "");
-  copy(KPCodec.linkFor(code), null, "Paylaşım linki kopyalandı ✓");
+  if (await writeClipboard(KPCodec.linkFor(code))) toast("Paylaşım linki kopyalandı");
 }
 
 /* ---------- İçe alma ---------- */
 
 function openReceive() {
-  if (shareMode) setShareMode(false);
-  $("receivePanel").hidden = false;
-  $("receiveInput").focus();
-}
-
-function closeReceive() {
-  $("receivePanel").hidden = true;
-  $("receivePreview").hidden = true;
+  if (selecting) setSelecting(false);
   $("receiveInput").value = "";
+  $("receivePreview").hidden = true;
+  $("receiveError").hidden = true;
   received = [];
+  showSheet("receiveSheet");
+  setTimeout(() => $("receiveInput").focus({ preventScroll: true }), 60);
 }
 
-$("receiveBtn").addEventListener("click", () => ($("receivePanel").hidden ? openReceive() : closeReceive()));
-$("receiveCloseBtn").addEventListener("click", closeReceive);
-
+$("receiveBtn").addEventListener("click", openReceive);
+$("receiveInput").addEventListener("input", preview);
 $("receivePasteBtn").addEventListener("click", async () => {
   try {
     $("receiveInput").value = await navigator.clipboard.readText();
     preview();
   } catch {
-    toast("Panoya erişilemedi", true);
+    toast("Panoya erişilemedi", { error: true });
   }
 });
-$("previewBtn").addEventListener("click", preview);
+
+const isDuplicate = (x) => items.some((it) => it.text === x.text && (it.title || "") === x.title);
 
 async function preview() {
+  const raw = $("receiveInput").value.trim();
+  const err = $("receiveError");
+  err.hidden = true;
+  $("receivePreview").hidden = true;
+  if (!raw) return;
   try {
-    const { name, items: list } = await KPCodec.decode($("receiveInput").value);
-    if (!list.length) throw new Error("Paylaşımda kayıt yok");
-    received = list.map((x) => ({ ...x, checked: !isDuplicate(x), dup: isDuplicate(x) }));
-    $("receiveTitle").textContent = `${name ? `“${name}” — ` : ""}${list.length} kayıt`;
+    const { name, items: list } = await KPCodec.decode(raw);
+    if (!list.length) throw new Error("Bu paylaşımda kayıt yok.");
+    received = list.map((x) => ({ ...x, dup: isDuplicate(x), checked: !isDuplicate(x) }));
+    $("receiveTitle").textContent = `${name ? name + " · " : ""}${list.length} kayıt`;
     renderReceived();
     $("receivePreview").hidden = false;
-  } catch (err) {
-    $("receivePreview").hidden = true;
-    toast(err.message || "Geçersiz kod", true);
+  } catch (e) {
+    err.textContent = KPCodec.extractCode(raw)
+      ? "Kod bozuk ya da eksik kopyalanmış."
+      : "Burada bir paylaşım linki ya da kodu göremedim.";
+    err.hidden = false;
   }
-}
-
-function isDuplicate(x) {
-  return items.some((it) => it.text === x.text && (it.title || "") === x.title);
 }
 
 function renderReceived() {
-  const ul = $("receiveList");
-  ul.replaceChildren();
-  received.forEach((x, i) => {
-    const li = document.createElement("li");
-    const label = document.createElement("label");
-    const cb = document.createElement("input");
-    cb.type = "checkbox";
-    cb.checked = x.checked;
-    cb.addEventListener("change", () => (received[i].checked = cb.checked));
-    const span = document.createElement("span");
-    span.textContent = (x.title ? x.title + ": " : "") + x.text + (x.dup ? "  (zaten var)" : "");
-    label.append(cb, span);
-    li.append(label);
-    ul.append(li);
+  const box = $("receiveList");
+  box.replaceChildren();
+  received.forEach((x) => {
+    const row = el("div", "receive-item" + (x.checked ? " selected" : ""));
+    if (x.color) row.dataset.color = x.color;
+    const tick = el("span", "tick");
+    tick.append(icon("check"));
+    const info = el("div");
+    if (x.title) info.append(el("b", "", x.title));
+    info.append(el("span", "t", x.text.replace(/\s+/g, " ")));
+    row.append(tick, info);
+    if (x.dup) row.append(el("em", "", "zaten var"));
+    row.addEventListener("click", () => {
+      x.checked = !x.checked;
+      row.classList.toggle("selected", x.checked);
+      updateReceiveButton();
+    });
+    box.append(row);
   });
+  updateReceiveButton();
+}
+
+function updateReceiveButton() {
+  const n = received.filter((x) => x.checked).length;
+  $("addReceivedBtn").textContent = n ? `${n} kaydı panoma ekle` : "Kayıt seç";
+  $("addReceivedBtn").disabled = !n;
 }
 
 $("addReceivedBtn").addEventListener("click", async () => {
   const toAdd = received.filter((x) => x.checked);
-  if (!toAdd.length) return toast("Hiçbir kayıt seçilmedi", true);
+  if (!toAdd.length) return;
   const base = Date.now();
-  toAdd.forEach((x, i) => items.push({ ...newItem(x.title, x.text), createdAt: base - i }));
+  toAdd.forEach((x, i) => items.push({ ...newItem(x.title, x.text, x.color), createdAt: base - i }));
   await persist();
-  closeReceive();
+  hideSheet();
+  searchInput.value = "";
+  firstRender = true;
   render();
-  toast(`${toAdd.length} kayıt eklendi ✓`);
+  scrollEl.scrollTo({ top: 0 });
+  toast(`${toAdd.length} kayıt eklendi`);
 });
 
-/* ---------- Yedek (JSON) ---------- */
+/* ---------- Menü, tema, yedek ---------- */
+
+function closeMenu() {
+  $("menu").classList.remove("open");
+  $("menu").inert = true;
+  $("menuBtn").classList.remove("active");
+}
+
+$("menuBtn").addEventListener("click", (e) => {
+  e.stopPropagation();
+  const open = !$("menu").classList.contains("open");
+  closeMenu();
+  if (open) {
+    $("menu").classList.add("open");
+    $("menu").inert = false;
+    $("menuBtn").classList.add("active");
+  }
+});
+document.addEventListener("click", (e) => {
+  if (!$("menu").contains(e.target)) closeMenu();
+});
+
+function syncTheme() {
+  for (const b of $("themeSeg").children) b.classList.toggle("on", b.dataset.themeValue === KPTheme.get());
+}
+for (const b of $("themeSeg").children) {
+  b.addEventListener("click", () => { KPTheme.set(b.dataset.themeValue); syncTheme(); });
+}
 
 $("exportBtn").addEventListener("click", () => {
   const blob = new Blob([JSON.stringify(items, null, 2)], { type: "application/json" });
@@ -328,6 +596,7 @@ $("exportBtn").addEventListener("click", () => {
   a.download = "kopyala-pano-yedek.json";
   a.click();
   URL.revokeObjectURL(a.href);
+  closeMenu();
 });
 
 $("importBtn").addEventListener("click", () => $("importFile").click());
@@ -338,19 +607,71 @@ $("importFile").addEventListener("change", async (e) => {
     const data = JSON.parse(await file.text());
     if (!Array.isArray(data)) throw new Error();
     const known = new Set(items.map((x) => x.id));
+    let n = 0;
     for (const d of data) {
       if (typeof d?.text !== "string") continue;
       const id = typeof d.id === "string" && !known.has(d.id) ? d.id : crypto.randomUUID();
-      items.push({ id, title: String(d.title || ""), text: d.text, pinned: !!d.pinned, createdAt: Number(d.createdAt) || Date.now() });
+      items.push({
+        id,
+        title: String(d.title || ""),
+        text: d.text,
+        color: COLORS.includes(d.color) ? d.color : "",
+        pinned: !!d.pinned,
+        createdAt: Number(d.createdAt) || Date.now()
+      });
       known.add(id);
+      n++;
     }
     await persist();
     render();
-    toast("İçe aktarıldı ✓");
+    toast(`${n} kayıt yüklendi`);
   } catch {
-    toast("Geçersiz dosya", true);
+    toast("Geçersiz yedek dosyası", { error: true });
   }
   e.target.value = "";
+  closeMenu();
+});
+
+/* ---------- Arama ve klavye ---------- */
+
+searchInput.addEventListener("input", () => {
+  activeId = null;
+  render();
+  scrollEl.scrollTo({ top: 0 });
+});
+$("clearSearch").addEventListener("click", () => {
+  searchInput.value = "";
+  render();
+  searchInput.focus();
+});
+
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") {
+    if ($("menu").classList.contains("open")) { e.preventDefault(); return closeMenu(); }
+    if (openSheet) { e.preventDefault(); return hideSheet(); }
+    if (selecting) { e.preventDefault(); return setSelecting(false); }
+    if (searchInput.value) { e.preventDefault(); searchInput.value = ""; return render(); }
+    return;
+  }
+  if (openSheet) return;
+
+  const inSearch = document.activeElement === searchInput;
+  if (e.key === "/" && !inSearch) {
+    e.preventDefault();
+    return searchInput.focus();
+  }
+  if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+    e.preventDefault();
+    return moveActive(e.key === "ArrowDown" ? 1 : -1);
+  }
+  if (e.key === "Enter" && (inSearch || document.activeElement === document.body)) {
+    e.preventDefault();
+    if (!activeId) {
+      if (query() && !visible.length) openCompose(null, query());
+      return;
+    }
+    return selecting ? toggleSelect(activeId) : copyItem(activeId);
+  }
 });
 
 // Sağ tık ya da paylaşım sayfasından eklenenler popup açıkken de görünsün
@@ -361,4 +682,13 @@ chrome.storage.onChanged.addListener((changes, area) => {
   }
 });
 
-load();
+/* ---------- Başlat ---------- */
+
+(async function init() {
+  buildColorPicker();
+  syncTheme();
+  const data = await chrome.storage.local.get("items");
+  items = data.items || [];
+  render();
+  searchInput.focus();
+})();

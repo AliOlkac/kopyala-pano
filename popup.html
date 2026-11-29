@@ -3,77 +3,170 @@
 <head>
   <meta charset="utf-8">
   <title>Kopyala Pano</title>
+  <script src="theme.js"></script>
   <link rel="stylesheet" href="popup.css">
 </head>
 <body>
-  <header>
-    <h1>📋 Kopyala Pano</h1>
-    <div class="header-actions">
-      <button id="shareModeBtn" class="pill" title="Kayıtları link ile paylaş">🔗 Paylaş</button>
-      <button id="receiveBtn" class="pill" title="Paylaşım linki ya da kodu ile kayıt al">📥 İçe al</button>
-      <button id="exportBtn" class="icon-btn" title="Yedek indir (JSON)">⬇</button>
-      <button id="importBtn" class="icon-btn" title="Yedek yükle (JSON)">⬆</button>
-      <input type="file" id="importFile" accept="application/json" hidden>
+  <!-- İkon seti -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+      <linearGradient id="kp-grad" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" stop-color="#7c6cff"/><stop offset=".55" stop-color="#ff5fa2"/><stop offset="1" stop-color="#ffb44a"/>
+      </linearGradient>
+    </defs>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.8-3.8"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></symbol>
+    <symbol id="i-share" viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/></symbol>
+    <symbol id="i-inbox" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></symbol>
+    <symbol id="i-upload" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/></symbol>
+    <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/></symbol>
+    <symbol id="i-star" viewBox="0 0 24 24"><path d="m12 2.5 2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4l-5.9 3.1 1.2-6.5L2.5 9.4l6.6-.9z"/></symbol>
+    <symbol id="i-pencil" viewBox="0 0 24 24"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="12" height="12" rx="2.5"/><path d="M5 15H4.5A1.5 1.5 0 0 1 3 13.500V4.500A1.500 1.500 0 0 1 4.500 3h9A1.500 1.500 0 0 1 15 4.500V5"/></symbol>
+    <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.800 1.700M14 11a5 5 0 0 0-7.500-.5l-3 3a5 5 0 0 0 7 7l1.700-1.700"/></symbol>
+    <symbol id="i-clipboard" viewBox="0 0 24 24"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.900 4.900l1.400 1.400M17.700 17.700l1.400 1.400M2 12h2M20 12h2M6.300 17.700l-1.400 1.400M19.100 4.900l-1.400 1.400"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M21 12.800A9 9 0 1 1 11.200 3 7 7 0 0 0 21 12.800z"/></symbol>
+    <symbol id="i-auto" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3v18" /><path d="M12 7.500a4.500 4.500 0 0 1 0 9z" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-logo" viewBox="0 0 32 32"><rect x="1" y="1" width="30" height="30" rx="9" fill="url(#kp-grad)" stroke="none"/><rect x="9" y="8.500" width="14" height="16.500" rx="3.500" fill="#fff" stroke="none"/><rect x="12.500" y="6" width="7" height="4.500" rx="1.800" fill="#fff" stroke="#b9a8ff" stroke-width="1.200"/><path d="m12.700 17.300 2.500 2.500 4.300-4.800" fill="none" stroke="#7c6cff" stroke-width="2.200"/></symbol>
+  </svg>
+
+  <div class="aurora" aria-hidden="true"><i></i><i></i><i></i></div>
+
+  <header class="top">
+    <div class="brand">
+      <svg class="logo"><use href="#i-logo"/></svg>
+      <div>
+        <h1>Kopyala Pano</h1>
+        <span id="count" class="count"></span>
+      </div>
+    </div>
+    <div class="top-actions">
+      <button id="shareModeBtn" class="tool" data-tip="Paylaş"><svg class="ic"><use href="#i-share"/></svg></button>
+      <button id="receiveBtn" class="tool" data-tip="İçe al"><svg class="ic"><use href="#i-inbox"/></svg></button>
+      <button id="menuBtn" class="tool" data-tip="Ayarlar"><svg class="ic"><use href="#i-more"/></svg></button>
     </div>
   </header>
 
-  <!-- Yeni kayıt -->
-  <form id="addForm">
-    <input id="titleInput" type="text" placeholder="Başlık (isteğe bağlı)" maxlength="80">
-    <textarea id="textInput" rows="3" placeholder="Kaydedilecek metin…" required></textarea>
-    <div class="form-row">
-      <button type="button" id="pasteBtn" class="secondary">Panodan yapıştır</button>
-      <button type="button" id="cancelEditBtn" class="secondary" hidden>Vazgeç</button>
-      <button type="submit" id="saveBtn" class="primary">Kaydet</button>
-    </div>
-  </form>
+  <label class="search">
+    <svg class="ic"><use href="#i-search"/></svg>
+    <input id="search" type="text" placeholder="Kayıtlarda ara…" autocomplete="off" spellcheck="false" autofocus>
+    <button id="clearSearch" class="clear" hidden tabindex="-1" aria-label="Temizle"><svg class="ic"><use href="#i-x"/></svg></button>
+  </label>
 
-  <!-- Paylaşım: seçim çubuğu -->
-  <section id="sharePanel" class="panel" hidden>
-    <div class="panel-head">
-      <strong>Paylaşılacakları seç</strong>
-      <button id="shareCloseBtn" class="icon-btn" title="Kapat">✕</button>
+  <main id="scroll">
+    <div id="list"></div>
+
+    <div id="empty" class="empty" hidden>
+      <div class="empty-art" aria-hidden="true">
+        <span></span><span></span><span></span>
+      </div>
+      <h2>Panon bomboş</h2>
+      <p>Sık kullandığın metinleri buraya kaydet,<br>sonra tek tıkla kopyala.</p>
+      <p class="tip">İpucu: bir sayfada metni seç, sağ tıkla<br><b>Kopyala Pano'ya kaydet</b></p>
     </div>
-    <input id="shareName" type="text" placeholder="Paylaşım adı (isteğe bağlı, örn. Müşteri cevapları)" maxlength="80">
-    <div class="form-row">
-      <button type="button" id="selectAllBtn" class="secondary">Tümünü seç</button>
-      <button type="button" id="createLinkBtn" class="primary" disabled>Link oluştur (0)</button>
+
+    <div id="noResult" class="empty" hidden>
+      <h2>Sonuç yok</h2>
+      <p>“<span id="noResultQuery"></span>” ile eşleşen kayıt bulunamadı.</p>
+      <button id="saveQueryBtn" class="btn ghost">Bunu yeni kayıt olarak ekle</button>
     </div>
-    <div id="shareResult" hidden>
-      <label class="small">Paylaşım linki — açan herkes kayıtları görüp tek tıkla kopyalayabilir:</label>
-      <div class="copy-field"><input id="shareLink" readonly><button id="copyLinkBtn" class="primary">Kopyala</button></div>
-      <label class="small">Paylaşım kodu — Kopyala Pano kullanan biri “İçe al”a yapıştırabilir:</label>
-      <div class="copy-field"><input id="shareCode" readonly><button id="copyCodeBtn" class="secondary">Kopyala</button></div>
+  </main>
+
+  <footer id="mainBar" class="bar">
+    <button id="newBtn" class="btn cta"><svg class="ic"><use href="#i-plus"/></svg>Yeni kayıt</button>
+    <span class="hints"><kbd>↑</kbd><kbd>↓</kbd> gez <kbd>↵</kbd> kopyala</span>
+  </footer>
+
+  <footer id="selectBar" class="bar" hidden>
+    <button id="selectAllBtn" class="btn ghost">Tümünü seç</button>
+    <span id="selectCount" class="select-count">0 seçildi</span>
+    <button id="cancelSelectBtn" class="btn ghost">Vazgeç</button>
+    <button id="createLinkBtn" class="btn cta" disabled><svg class="ic"><use href="#i-link"/></svg>Paylaş</button>
+  </footer>
+
+  <div id="backdrop" class="backdrop"></div>
+
+  <!-- Yeni / düzenle -->
+  <section id="composeSheet" class="sheet" inert>
+    <div class="grab"></div>
+    <form id="addForm">
+      <div class="sheet-head">
+        <h2 id="composeTitle">Yeni kayıt</h2>
+        <button type="button" class="tool" data-close><svg class="ic"><use href="#i-x"/></svg></button>
+      </div>
+      <input id="titleInput" class="field" type="text" placeholder="Başlık (isteğe bağlı)" maxlength="80" autocomplete="off">
+      <textarea id="textInput" class="field" rows="5" placeholder="Kopyalanacak metin…" required spellcheck="false"></textarea>
+      <div class="row between">
+        <div id="colorPicker" class="colors" role="radiogroup" aria-label="Renk"></div>
+        <button type="button" id="pasteBtn" class="btn ghost sm"><svg class="ic"><use href="#i-clipboard"/></svg>Panodan yapıştır</button>
+      </div>
+      <button type="submit" id="saveBtn" class="btn cta wide">Kaydet <kbd>Ctrl ↵</kbd></button>
+    </form>
+  </section>
+
+  <!-- Paylaşım sonucu -->
+  <section id="shareSheet" class="sheet" inert>
+    <div class="grab"></div>
+    <div class="sheet-head">
+      <h2>Paylaşıma hazır <span class="spark">✦</span></h2>
+      <button type="button" class="tool" data-close><svg class="ic"><use href="#i-x"/></svg></button>
     </div>
+    <div class="share-grid">
+      <div id="qr" class="qr" title="Telefonla taratılabilir"></div>
+      <div class="share-side">
+        <input id="shareName" class="field" type="text" placeholder="Paylaşıma bir ad ver (isteğe bağlı)" maxlength="80" autocomplete="off">
+        <p id="shareInfo" class="note"></p>
+      </div>
+    </div>
+    <div class="copy-field">
+      <svg class="ic"><use href="#i-link"/></svg>
+      <input id="shareLink" readonly>
+      <button id="copyLinkBtn" class="btn cta sm">Linki kopyala</button>
+    </div>
+    <button id="copyCodeBtn" class="btn ghost wide"><svg class="ic"><use href="#i-copy"/></svg>Sadece paylaşım kodunu kopyala</button>
+    <p class="note center">Linki açan herkes kayıtları görür ve tek tıkla kopyalar. Gizli bilgi paylaşma.</p>
   </section>
 
   <!-- İçe alma -->
-  <section id="receivePanel" class="panel" hidden>
-    <div class="panel-head">
-      <strong>Paylaşılan kayıtları al</strong>
-      <button id="receiveCloseBtn" class="icon-btn" title="Kapat">✕</button>
+  <section id="receiveSheet" class="sheet" inert>
+    <div class="grab"></div>
+    <div class="sheet-head">
+      <h2>Paylaşılan kayıtları al</h2>
+      <button type="button" class="tool" data-close><svg class="ic"><use href="#i-x"/></svg></button>
     </div>
-    <textarea id="receiveInput" rows="2" placeholder="Paylaşım linkini ya da KP1. ile başlayan kodu yapıştır"></textarea>
-    <div class="form-row">
-      <button type="button" id="receivePasteBtn" class="secondary">Panodan yapıştır</button>
-      <button type="button" id="previewBtn" class="primary">Önizle</button>
+    <div class="paste-zone">
+      <textarea id="receiveInput" class="field" rows="2" placeholder="Paylaşım linkini ya da KP1. ile başlayan kodu yapıştır" spellcheck="false"></textarea>
+      <button type="button" id="receivePasteBtn" class="btn ghost sm"><svg class="ic"><use href="#i-clipboard"/></svg>Panodan yapıştır</button>
     </div>
+    <p id="receiveError" class="note error" hidden></p>
     <div id="receivePreview" hidden>
-      <p id="receiveTitle" class="small"></p>
-      <ul id="receiveList" class="receive-list"></ul>
-      <div class="form-row">
-        <button type="button" id="addReceivedBtn" class="primary">Seçilenleri ekle</button>
-      </div>
+      <p id="receiveTitle" class="label"></p>
+      <div id="receiveList" class="receive-list"></div>
+      <button type="button" id="addReceivedBtn" class="btn cta wide">Seçilenleri ekle</button>
     </div>
   </section>
 
-  <input id="search" type="search" placeholder="Ara…">
+  <!-- Menü -->
+  <div id="menu" class="menu" inert>
+    <p class="label">Tema</p>
+    <div id="themeSeg" class="seg">
+      <button data-theme-value="auto"><svg class="ic"><use href="#i-auto"/></svg>Otomatik</button>
+      <button data-theme-value="light"><svg class="ic"><use href="#i-sun"/></svg>Açık</button>
+      <button data-theme-value="dark"><svg class="ic"><use href="#i-moon"/></svg>Koyu</button>
+    </div>
+    <hr>
+    <button id="exportBtn" class="menu-item"><svg class="ic"><use href="#i-inbox"/></svg>Yedek indir <span>JSON</span></button>
+    <button id="importBtn" class="menu-item"><svg class="ic"><use href="#i-upload"/></svg>Yedek yükle <span>JSON</span></button>
+    <input type="file" id="importFile" accept="application/json" hidden>
+  </div>
 
-  <ul id="list"></ul>
-  <p id="empty" class="empty" hidden>Henüz kayıt yok. Yukarıdan ekle ya da bir sayfada metin seçip sağ tıkla → “Kopyala Pano'ya kaydet”.</p>
+  <div id="toast" class="toast"><span id="toastMsg"></span><button id="toastAction" hidden></button></div>
 
-  <div id="toast" class="toast" hidden></div>
-
+  <script src="vendor/qrcode.js"></script>
   <script src="codec.js"></script>
   <script src="popup.js"></script>
 </body>

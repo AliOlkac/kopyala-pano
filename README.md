@@ -6,18 +6,17 @@ Chrome / Edge / Brave ve diğer Chromium tabanlı tarayıcılarda çalışan bir
 
 ## Özellikler
 
-- **Tek tıkla kopyala** – kayda tıkla, panoya kopyalanır.
-- **Kaydet** – başlık (isteğe bağlı) + metin. `Ctrl/Cmd + Enter` ile hızlı kaydet.
-- **Panodan yapıştır** – panodaki metni tek tuşla forma al.
-- **Sağ tık ile kaydet** – herhangi bir sayfada metni seç → sağ tık → “Kopyala Pano'ya kaydet”.
+- **Tek tıkla kopyala** – karta tıkla, panoya kopyalanır.
+- **Klavye ile ışık hızında** – popup açılınca yazmaya başla, `↑` `↓` ile gez, `Enter` ile kopyala, `Esc` ile temizle.
+- **Arama** – başlık ve içerikte anında filtreleme, eşleşen kısım vurgulanır.
+- **Renk etiketleri** – kayıtlara renk ver, bir bakışta bul.
 - **Sabitle (★)** – önemli kayıtlar her zaman en üstte.
-- **Düzenle / Sil**
-- **Arama** – başlık ve içerikte anında filtreleme.
-- **Paylaş (🔗)** – istediğin kayıtları seç, bir link oluştur. Linki açan herkes kayıtları görür ve tek tıkla kopyalar; eklentisi olmayanlar bile.
-- **İçe al (📥)** – birinin paylaştığı linki ya da kodu yapıştır, istediğin kayıtları kendi panona ekle. Paylaşım sayfasında eklenti kuruluysa **“Panoma ekle”** butonu da çıkar.
-- **Yedekle** – JSON olarak dışa / içe aktar.
+- **Sağ tık ile kaydet** – herhangi bir sayfada metni seç → sağ tık → “Kopyala Pano'ya kaydet”.
+- **Paylaş** – istediğin kayıtları seç; link ve **QR kod** oluşsun. Linki açan herkes kayıtları görür ve tek tıkla kopyalar; eklentisi olmayanlar bile.
+- **İçe al** – birinin paylaştığı linki ya da kodu yapıştır, istediğin kayıtları kendi panona ekle. Paylaşım sayfasında eklenti kuruluysa **“Panoma ekle”** butonu da çıkar.
+- **Silmeyi geri al**, düzenleme, JSON yedeği.
+- **Açık / koyu / otomatik tema.**
 - **Kısayol** – `Alt + Shift + V` ile panoyu aç.
-- Açık / koyu tema otomatik.
 
 Tüm veriler yalnızca senin tarayıcında (`chrome.storage.local`) tutulur.
 
@@ -48,6 +47,9 @@ https://aliolkac.github.io/kopyala-pano/share/#KP1.xxxxxxxx
 |---|---|
 | `manifest.json` | Eklenti tanımı ve izinler |
 | `popup.html` / `popup.css` / `popup.js` | Pano arayüzü |
+| `theme.js` | Açık / koyu tema seçimi |
+| `fonts/` | Geist yazı tipi (SIL OFL) |
+| `vendor/qrcode.js` | QR kod üretici (qrcode-generator, MIT) |
 | `background.js` | Sağ tık menüsü |
 | `codec.js` | Paylaşım kodu oluşturma / çözme (KP1 formatı) |
 | `content.js` | Paylaşım sayfasına “Panoma ekle” butonunu ekler |

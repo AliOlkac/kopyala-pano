@@ -1,9 +1,10 @@
 // Paylaşım formatı: "KP1." + base64url(deflate-raw(JSON))
-// JSON: { n: "Paylaşım adı", i: [["başlık", "metin"], ...] }
+// JSON: { n: "Paylaşım adı", i: [["başlık", "metin", "renk"?], ...] }
 // Hem eklenti (popup + content script) hem de paylaşım sayfası bu dosyayı kullanır.
 (function (root) {
   const PREFIX = "KP1.";
   const SHARE_URL = "https://aliolkac.github.io/kopyala-pano/share/";
+  const COLORS = ["violet", "blue", "teal", "green", "amber", "rose"];
 
   function toB64Url(bytes) {
     let bin = "";
@@ -27,7 +28,7 @@
   }
 
   async function encode(items, name = "") {
-    const payload = { n: name, i: items.map((it) => [it.title || "", it.text]) };
+    const payload = { n: name, i: items.map((it) => (COLORS.includes(it.color) ? [it.title || "", it.text, it.color] : [it.title || "", it.text])) };
     const json = new TextEncoder().encode(JSON.stringify(payload));
     const packed = await pipe(json, new CompressionStream("deflate-raw"));
     return PREFIX + toB64Url(packed);
@@ -47,7 +48,7 @@
     if (!data || !Array.isArray(data.i)) throw new Error("Bozuk paylaşım kodu");
     const items = data.i
       .filter((x) => Array.isArray(x) && typeof x[1] === "string")
-      .map(([title, text]) => ({ title: String(title || ""), text }));
+      .map(([title, text, color]) => ({ title: String(title || ""), text, color: COLORS.includes(color) ? color : "" }));
     return { name: String(data.n || ""), items };
   }
 
@@ -55,5 +56,5 @@
     return SHARE_URL + "#" + code;
   }
 
-  root.KPCodec = { encode, decode, extractCode, linkFor, SHARE_URL };
+  root.KPCodec = { encode, decode, extractCode, linkFor, SHARE_URL, COLORS };
 })(typeof self !== "undefined" ? self : window);

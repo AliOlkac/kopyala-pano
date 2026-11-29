@@ -7,51 +7,153 @@
   <meta name="description" content="Kopyala Pano ile paylaşılan kayıtlar. Tek tıkla kopyala.">
   <link rel="icon" href="../icons/icon32.png">
   <style>
+    @font-face {
+      font-family: "Geist"; src: url("../fonts/geist-latin.woff2") format("woff2"); font-weight: 100 900; font-display: swap;
+      unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+    }
+    @font-face {
+      font-family: "Geist"; src: url("../fonts/geist-latin-ext.woff2") format("woff2"); font-weight: 100 900; font-display: swap;
+      unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+    }
     :root {
-      --bg: #f6f7f9; --card: #ffffff; --border: #e2e4e9; --text: #1c1e21;
-      --muted: #6b7280; --accent: #2563eb; --success: #16a34a; --danger: #dc2626;
+      --v: #7c6cff; --p: #ff5fa2; --a: #ffb44a;
+      --grad: linear-gradient(120deg, var(--v), var(--p) 58%, var(--a));
+      --ease: cubic-bezier(.2, .8, .2, 1); --spring: cubic-bezier(.34, 1.56, .64, 1);
+      --bg: #0a0a10; --card: #14141d; --card-hover: #191924;
+      --line: rgba(255, 255, 255, .08); --line-strong: rgba(255, 255, 255, .17);
+      --text: #f3f2f8; --muted: #9391a6; --faint: #5d5b70;
+      --soft: rgba(124, 108, 255, .16); --aurora: .42;
+      --shadow: 0 10px 30px -14px rgba(0, 0, 0, .8);
+      color-scheme: dark;
     }
-    @media (prefers-color-scheme: dark) {
-      :root { --bg: #111214; --card: #1c1d21; --border: #30333a; --text: #e8e9ec; --muted: #9ca3af; --accent: #3b82f6; }
+    @media (prefers-color-scheme: light) {
+      :root {
+        --bg: #f6f5fb; --card: #ffffff; --card-hover: #ffffff;
+        --line: rgba(24, 20, 60, .09); --line-strong: rgba(24, 20, 60, .18);
+        --text: #16141f; --muted: #6d6a80; --faint: #a09db3;
+        --soft: rgba(124, 108, 255, .12); --aurora: .3;
+        --shadow: 0 1px 2px rgba(24, 20, 60, .05), 0 10px 26px -14px rgba(24, 20, 60, .2);
+        color-scheme: light;
+      }
     }
+    [data-color="violet"] { --c: #8b7bff; } [data-color="blue"] { --c: #3b9eff; } [data-color="teal"] { --c: #19c2b0; }
+    [data-color="green"] { --c: #46c263; } [data-color="amber"] { --c: #f5a524; } [data-color="rose"] { --c: #ff5c8a; }
+
     * { box-sizing: border-box; }
-    body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
-    main { max-width: 680px; margin: 0 auto; padding: 32px 16px 64px; }
-    .brand { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 13px; text-decoration: none; }
-    .brand img { width: 20px; height: 20px; }
-    h1 { font-size: 24px; margin: 12px 0 4px; overflow-wrap: anywhere; }
-    .sub { color: var(--muted); margin: 0 0 20px; }
-    .toolbar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
-    button { font: inherit; cursor: pointer; border-radius: 10px; border: 1px solid var(--border); background: var(--card); color: var(--text); padding: 8px 14px; }
-    button:hover { border-color: var(--accent); }
-    .primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
-    ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
-    .item { display: flex; align-items: stretch; background: var(--card); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
-    .item-body { flex: 1; min-width: 0; padding: 12px 14px; cursor: pointer; }
-    .item-body:hover { background: rgba(37, 99, 235, .06); }
-    .item.copied .item-body { background: rgba(22, 163, 74, .14); }
-    .title { font-weight: 600; display: block; margin-bottom: 2px; overflow-wrap: anywhere; }
-    .text { white-space: pre-wrap; overflow-wrap: anywhere; color: var(--muted); }
-    .item button { border: none; border-left: 1px solid var(--border); border-radius: 0; flex-shrink: 0; min-width: 88px; }
-    .notice { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 16px; color: var(--muted); }
-    .notice strong { color: var(--text); }
-    .hint { margin-top: 28px; font-size: 13px; color: var(--muted); }
-    .hint a { color: var(--accent); }
-    .toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--success); color: #fff; padding: 8px 18px; border-radius: 999px; font-weight: 600; box-shadow: 0 4px 14px rgba(0,0,0,.2); }
+    [hidden] { display: none !important; }
+    body {
+      margin: 0; min-height: 100vh; background: var(--bg); color: var(--text);
+      font: 15px/1.5 "Geist", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      -webkit-font-smoothing: antialiased; overflow-x: hidden;
+    }
+    button { font: inherit; color: inherit; cursor: pointer; border: 0; background: none; }
+    a { color: inherit; }
+    .ic { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
+
+    .aurora { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
+    .aurora i { position: absolute; width: 520px; height: 520px; border-radius: 50%; filter: blur(110px); opacity: var(--aurora); animation: drift 20s ease-in-out infinite alternate; }
+    .aurora i:nth-child(1) { background: var(--v); top: -300px; left: calc(50% - 560px); }
+    .aurora i:nth-child(2) { background: var(--p); top: -340px; left: calc(50% - 240px); animation-delay: -7s; }
+    .aurora i:nth-child(3) { background: var(--a); top: -360px; left: calc(50% + 120px); animation-delay: -12s; opacity: calc(var(--aurora) * .8); }
+    @keyframes drift { to { transform: translate3d(50px, 40px, 0) scale(1.15); } }
+
+    main { position: relative; max-width: 680px; margin: 0 auto; padding: 28px 16px 72px; }
+    .brand { display: inline-flex; align-items: center; gap: 9px; font-weight: 600; font-size: 14px; text-decoration: none; letter-spacing: -.01em; }
+    .brand img { width: 28px; height: 28px; filter: drop-shadow(0 6px 14px rgba(124, 108, 255, .45)); }
+
+    .hero { margin: 44px 0 26px; animation: rise .6s var(--ease) both; }
+    .eyebrow { display: inline-flex; align-items: center; gap: 7px; padding: 5px 11px; border-radius: 999px; background: var(--soft); border: 1px solid var(--line); font-size: 12px; font-weight: 550; color: var(--muted); }
+    .eyebrow b { width: 6px; height: 6px; border-radius: 50%; background: var(--grad); box-shadow: 0 0 10px var(--p); }
+    h1 {
+      margin: 14px 0 8px; font-size: clamp(34px, 8vw, 54px); line-height: 1.05; font-weight: 700; letter-spacing: -.04em; overflow-wrap: anywhere;
+      background: linear-gradient(120deg, var(--text) 20%, var(--v) 55%, var(--p) 80%, var(--a)); -webkit-background-clip: text; background-clip: text; color: transparent;
+      padding-bottom: .08em;
+    }
+    .sub { margin: 0; color: var(--muted); font-size: 16px; }
+
+    .toolbar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 22px; animation: rise .6s .08s var(--ease) both; }
     #kp-ext-slot:empty { display: none; }
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 42px; padding: 0 16px; border-radius: 13px;
+      font-weight: 600; font-size: 14px; white-space: nowrap;
+      background: var(--card); border: 1px solid var(--line); box-shadow: var(--shadow);
+      transition: transform .15s var(--spring), border-color .15s, box-shadow .2s, background-position .5s var(--ease);
+    }
+    .btn:hover { border-color: var(--line-strong); transform: translateY(-1px); }
+    .btn:active { transform: scale(.96); }
+    .btn.cta, .kp-cta {
+      background: var(--grad); background-size: 160% 100%; color: #fff; border: 0;
+      box-shadow: 0 10px 26px -8px var(--p), 0 2px 6px -2px var(--v), inset 0 1px 0 rgba(255, 255, 255, .28);
+    }
+    .btn.cta:hover, .kp-cta:hover { background-position: 100% 0; }
+    .kp-cta:disabled { opacity: .75; cursor: default; transform: none; }
+
+    #list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+    .card {
+      position: relative; display: flex; align-items: stretch; overflow: hidden; cursor: pointer;
+      border-radius: 18px; background: var(--card); border: 1px solid var(--line); box-shadow: var(--shadow);
+      animation: rise .5s var(--ease) both; animation-delay: calc(.14s + var(--i) * 45ms);
+      transition: transform .18s var(--ease), border-color .18s, background .18s;
+    }
+    @keyframes rise { from { opacity: 0; transform: translateY(14px); } }
+    .card:hover { transform: translateY(-2px); border-color: transparent; background: linear-gradient(var(--card-hover), var(--card-hover)) padding-box, var(--grad) border-box; }
+    .card:active { transform: scale(.99); }
+    .stripe { width: 4px; margin: 16px 0 16px 12px; border-radius: 4px; background: var(--c); box-shadow: 0 0 12px var(--c); }
+    .card:not([data-color]) .stripe { display: none; }
+    .body { flex: 1; min-width: 0; padding: 16px 18px; }
+    .card[data-color] .body { padding-left: 14px; }
+    .title { font-weight: 650; font-size: 15px; letter-spacing: -.01em; margin-bottom: 3px; overflow-wrap: anywhere; }
+    .text { white-space: pre-wrap; overflow-wrap: anywhere; color: var(--muted); }
+    .card.untitled .text { color: var(--text); }
+    .copy {
+      align-self: center; margin-right: 14px; display: inline-flex; align-items: center; gap: 6px;
+      height: 34px; padding: 0 12px; border-radius: 10px; font-size: 13px; font-weight: 600; color: var(--muted);
+      background: var(--soft); transition: color .15s, background .2s, transform .15s var(--spring);
+    }
+    .card:hover .copy { color: var(--text); }
+    .card.copied .copy { background: var(--grad); color: #fff; transform: scale(1.05); box-shadow: 0 8px 20px -8px var(--p); }
+    .card::after { content: ""; position: absolute; inset: 0; background: var(--grad); opacity: 0; pointer-events: none; }
+    .card.copied::after { animation: sweep .7s var(--ease); }
+    @keyframes sweep { 0% { opacity: .3; clip-path: inset(0 100% 0 0); } 55% { opacity: .2; clip-path: inset(0); } 100% { opacity: 0; clip-path: inset(0); } }
+
+    .notice { margin-top: 44px; padding: 28px 22px; border-radius: 20px; background: var(--card); border: 1px solid var(--line); box-shadow: var(--shadow); text-align: center; color: var(--muted); animation: rise .6s var(--ease) both; }
+    .notice strong { display: block; color: var(--text); font-size: 18px; letter-spacing: -.02em; margin-bottom: 6px; }
+
+    .hint { margin-top: 30px; padding: 16px 18px; border-radius: 16px; border: 1px dashed var(--line-strong); font-size: 13.5px; color: var(--muted); }
+    .hint b { color: var(--text); font-weight: 600; }
+    .hint a { color: var(--text); text-decoration-color: var(--p); text-underline-offset: 3px; }
+
+    .toast {
+      position: fixed; left: 50%; bottom: 24px; padding: 10px 18px; border-radius: 999px; background: var(--text); color: var(--bg);
+      font-size: 13.5px; font-weight: 600; white-space: nowrap; box-shadow: 0 14px 34px -10px rgba(0, 0, 0, .55);
+      transform: translate(-50%, 16px) scale(.92); opacity: 0; pointer-events: none; transition: transform .3s var(--spring), opacity .2s;
+    }
+    .toast.show { transform: translate(-50%, 0); opacity: 1; }
+
+    @media (max-width: 480px) { .copy span { display: none; } .copy { padding: 0 10px; } .hero { margin-top: 30px; } }
+    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
   </style>
 </head>
 <body>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="12" height="12" rx="2.5"/><path d="M5 15h-.5A1.5 1.5 0 0 1 3 13.5v-9A1.5 1.5 0 0 1 4.5 3h9A1.5 1.5 0 0 1 15 4.500V5"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+  </svg>
+  <div class="aurora" aria-hidden="true"><i></i><i></i><i></i></div>
+
   <main>
-    <a class="brand" href="https://github.com/AliOlkac/kopyala-pano"><img src="../icons/icon48.png" alt="">Kopyala Pano</a>
+    <a class="brand" href="https://github.com/AliOlkac/kopyala-pano"><img src="../icons/icon128.png" alt="">Kopyala Pano</a>
 
     <div id="content" hidden>
-      <h1 id="name">Paylaşılan kayıtlar</h1>
-      <p class="sub" id="count"></p>
+      <div class="hero">
+        <span class="eyebrow"><b></b><span id="count"></span></span>
+        <h1 id="name">Paylaşılan kayıtlar</h1>
+        <p class="sub">Bir karta dokun, panoya kopyalansın.</p>
+      </div>
       <div class="toolbar">
         <span id="kp-ext-slot"></span>
-        <button id="copyAllBtn">Tümünü kopyala</button>
-        <button id="copyCodeBtn">Paylaşım kodunu kopyala</button>
+        <button id="copyAllBtn" class="btn"><svg class="ic"><use href="#i-copy"/></svg>Tümünü kopyala</button>
+        <button id="copyCodeBtn" class="btn">Paylaşım kodunu kopyala</button>
       </div>
       <ul id="list"></ul>
     </div>
@@ -59,30 +161,38 @@
     <div id="error" class="notice" hidden></div>
 
     <p class="hint">
-      Bir kayda tıklaman yeterli, panoya kopyalanır.
-      Bu kayıtları kalıcı olarak saklamak için <a href="https://github.com/AliOlkac/kopyala-pano">Kopyala Pano eklentisini</a> kur:
-      eklenti kuruluysa bu sayfada <strong>“Panoma ekle”</strong> butonu çıkar. Kodu da eklentideki <strong>📥 İçe al</strong> bölümüne yapıştırabilirsin.
-      Kayıtlar linkin kendisinde saklanır, hiçbir sunucuya gönderilmez.
+      Bu kayıtları kalıcı olarak saklamak ister misin? <a href="https://github.com/AliOlkac/kopyala-pano">Kopyala Pano eklentisini</a> kur;
+      eklenti kuruluyken bu sayfada <b>Panoma ekle</b> butonu belirir. Kodu eklentideki <b>İçe al</b> bölümüne de yapıştırabilirsin.
+      Kayıtlar linkin kendisinde taşınır, hiçbir sunucuya gönderilmez.
     </p>
   </main>
-  <div id="toast" class="toast" hidden></div>
+  <div id="toast" class="toast"></div>
 
   <script src="../codec.js"></script>
   <script>
     const $ = (id) => document.getElementById(id);
+    const NS = "http://www.w3.org/2000/svg";
     let data = null;
 
-    let toastTimer;
-    function toast(msg, error = false) {
-      const t = $("toast");
-      t.textContent = msg;
-      t.style.background = error ? "var(--danger)" : "var(--success)";
-      t.hidden = false;
-      clearTimeout(toastTimer);
-      toastTimer = setTimeout(() => (t.hidden = true), 1400);
+    function icon(name) {
+      const svg = document.createElementNS(NS, "svg");
+      svg.setAttribute("class", "ic");
+      const use = document.createElementNS(NS, "use");
+      use.setAttribute("href", "#i-" + name);
+      svg.append(use);
+      return svg;
     }
 
-    async function copy(text, msg = "Kopyalandı ✓") {
+    let toastTimer;
+    function toast(msg) {
+      const t = $("toast");
+      t.textContent = msg;
+      t.classList.add("show");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => t.classList.remove("show"), 1500);
+    }
+
+    async function copy(text) {
       try {
         await navigator.clipboard.writeText(text);
       } catch {
@@ -93,41 +203,49 @@
         document.execCommand("copy");
         ta.remove();
       }
-      toast(msg);
     }
 
-    function showError(html) {
+    function showError(title, detail) {
       $("content").hidden = true;
-      $("error").innerHTML = html;
-      $("error").hidden = false;
+      const box = $("error");
+      box.replaceChildren();
+      const strong = document.createElement("strong");
+      strong.textContent = title;
+      box.append(strong, detail);
+      box.hidden = false;
     }
 
     async function show() {
       const code = KPCodec.extractCode(location.hash);
       if (!code) {
-        return showError("<strong>Bu linkte paylaşılmış kayıt yok.</strong><br>Kopyala Pano eklentisinde “🔗 Paylaş” ile oluşturulan bir link açman gerekiyor.");
+        return showError("Bu linkte paylaşılmış kayıt yok", "Kopyala Pano eklentisindeki Paylaş butonuyla oluşturulmuş bir link açman gerekiyor.");
       }
       try {
         data = await KPCodec.decode(code);
       } catch {
-        return showError("<strong>Link bozuk ya da eksik kopyalanmış.</strong><br>Linkin tamamını kopyaladığından emin ol.");
+        return showError("Link bozuk ya da eksik kopyalanmış", "Linkin tamamını kopyaladığından emin olup tekrar dene.");
       }
       $("error").hidden = true;
       $("content").hidden = false;
       document.title = (data.name || "Paylaşılan kayıtlar") + " – Kopyala Pano";
       $("name").textContent = data.name || "Paylaşılan kayıtlar";
-      $("count").textContent = `${data.items.length} kayıt · tıkla, kopyala`;
+      $("count").textContent = `${data.items.length} kayıt paylaşıldı`;
 
       const list = $("list");
       list.replaceChildren();
-      for (const it of data.items) {
+      data.items.forEach((it, i) => {
         const li = document.createElement("li");
-        li.className = "item";
+        li.className = "card" + (it.title ? "" : " untitled");
+        li.style.setProperty("--i", Math.min(i, 14));
+        if (it.color) li.dataset.color = it.color;
+        li.title = "Kopyalamak için tıkla";
+
+        const stripe = document.createElement("span");
+        stripe.className = "stripe";
         const body = document.createElement("div");
-        body.className = "item-body";
-        body.title = "Kopyalamak için tıkla";
+        body.className = "body";
         if (it.title) {
-          const t = document.createElement("span");
+          const t = document.createElement("div");
           t.className = "title";
           t.textContent = it.title;
           body.append(t);
@@ -136,28 +254,43 @@
         p.className = "text";
         p.textContent = it.text;
         body.append(p);
+
         const btn = document.createElement("button");
-        btn.textContent = "Kopyala";
-        const doCopy = () => {
-          copy(it.text);
+        btn.className = "copy";
+        const label = document.createElement("span");
+        label.textContent = "Kopyala";
+        btn.append(icon("copy"), label);
+
+        let timer;
+        li.addEventListener("click", async () => {
+          await copy(it.text);
+          li.classList.remove("copied");
+          void li.offsetWidth;
           li.classList.add("copied");
-          setTimeout(() => li.classList.remove("copied"), 700);
-        };
-        body.addEventListener("click", doCopy);
-        btn.addEventListener("click", doCopy);
-        li.append(body, btn);
+          label.textContent = "Kopyalandı";
+          btn.replaceChild(icon("check"), btn.firstChild);
+          clearTimeout(timer);
+          timer = setTimeout(() => {
+            li.classList.remove("copied");
+            label.textContent = "Kopyala";
+            btn.replaceChild(icon("copy"), btn.firstChild);
+          }, 1400);
+        });
+        li.append(stripe, body, btn);
         list.append(li);
-      }
+      });
     }
 
-    $("copyAllBtn").addEventListener("click", () => {
+    $("copyAllBtn").addEventListener("click", async () => {
       if (!data) return;
-      const all = data.items.map((it) => (it.title ? `${it.title}\n${it.text}` : it.text)).join("\n\n");
-      copy(all, "Tümü kopyalandı ✓");
+      await copy(data.items.map((it) => (it.title ? `${it.title}\n${it.text}` : it.text)).join("\n\n"));
+      toast("Tümü kopyalandı");
     });
-    $("copyCodeBtn").addEventListener("click", () => {
+    $("copyCodeBtn").addEventListener("click", async () => {
       const code = KPCodec.extractCode(location.hash);
-      if (code) copy(code, "Paylaşım kodu kopyalandı ✓");
+      if (!code) return;
+      await copy(code);
+      toast("Paylaşım kodu kopyalandı");
     });
 
     window.addEventListener("hashchange", show);

@@ -4,7 +4,7 @@
   if (!slot) return;
 
   const btn = document.createElement("button");
-  btn.className = "primary";
+  btn.className = "btn kp-cta";
   slot.replaceChildren(btn);
 
   async function refresh() {
@@ -17,7 +17,7 @@
     slot.hidden = false;
     try {
       const { items } = await KPCodec.decode(code);
-      btn.textContent = `📋 Panoma ekle (${items.length})`;
+      btn.textContent = `＋ Panoma ekle (${items.length})`;
     } catch {
       slot.hidden = true;
     }
@@ -31,7 +31,7 @@
       const fresh = incoming.filter((x) => !exists(x));
       const base = Date.now();
       fresh.forEach((x, i) =>
-        items.push({ id: crypto.randomUUID(), title: x.title, text: x.text, pinned: false, createdAt: base - i })
+        items.push({ id: crypto.randomUUID(), title: x.title, text: x.text, color: x.color || "", pinned: false, createdAt: base - i })
       );
       await chrome.storage.local.set({ items });
       btn.textContent = fresh.length
