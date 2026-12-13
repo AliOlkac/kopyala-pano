@@ -17,6 +17,8 @@ let composeColor = "";
 let selecting = false;
 const selected = new Set();
 let received = [];
+let receivedBoard = false; // yapıştırılan kod panonun tamamı mı?
+let replaceMode = true;    // pano kodunda varsayılan: eskileri sil
 let openSheet = null;
 let firstRender = true;
 
@@ -388,8 +390,20 @@ $("selectAllBtn").addEventListener("click", () => {
   render();
 });
 
-function renderQR(text) {
+let qrLoading;
+function loadQR() {
+  return (qrLoading ||= new Promise((resolve, reject) => {
+    const sc = document.createElement("script");
+    sc.src = "vendor/qrcode.js";
+    sc.onload = resolve;
+    sc.onerror = reject;
+    document.head.append(sc);
+  }));
+}
+
+async function renderQR(text) {
   const box = $("qr");
+  try { await loadQR(); } catch { box.textContent = "QR oluşturulamadı"; return; }
   box.replaceChildren();
   if (text.length > 1400) {
     box.textContent = "QR için çok uzun — linki kullan";
@@ -495,6 +509,7 @@ $("receivePasteBtn").addEventListener("click", async () => {
 });
 
 const isDuplicate = (x) => items.some((it) => it.text === x.text && (it.title || "") === x.title);
+const replacing = () => receivedBoard && replaceMode;
 
 async function preview() {
   const raw = $("receiveInput").value.trim();
@@ -503,18 +518,40 @@ async function preview() {
   $("receivePreview").hidden = true;
   if (!raw) return;
   try {
-    const { name, items: list } = await KPCodec.decode(raw);
-    if (!list.length) throw new Error("Bu paylaşımda kayıt yok.");
-    received = list.map((x) => ({ ...x, dup: isDuplicate(x), checked: !isDuplicate(x) }));
-    $("receiveTitle").textContent = `${name ? name + " · " : ""}${list.length} kayıt`;
-    renderReceived();
+    const { name, items: list, board } = await KPCodec.decode(raw);
+    if (!list.length) throw new Error("Bu kodda kayıt yok.");
+    receivedBoard = board;
+    replaceMode = true;
+    received = list.map((x) => ({ ...x, dup: isDuplicate(x) }));
+    $("receiveTitle").textContent = board
+      ? `Pano kodu · ${list.length} kayıt`
+      : `${name ? name + " · " : ""}${list.length} kayıt`;
+    $("replaceBox").hidden = !board || items.length === 0;
+    resetChecks();
     $("receivePreview").hidden = false;
   } catch (e) {
     err.textContent = KPCodec.extractCode(raw)
       ? "Kod bozuk ya da eksik kopyalanmış."
-      : "Burada bir paylaşım linki ya da kodu göremedim.";
+      : "Burada bir pano kodu ya da paylaşım linki göremedim.";
     err.hidden = false;
   }
+}
+
+// Eskiler silinecekse hepsi gelir; korunacaksa zaten olanlar işaretsiz başlar.
+function resetChecks() {
+  for (const x of received) x.checked = replacing() || !x.dup;
+  for (const b of $("replaceSeg").children) b.classList.toggle("on", (b.dataset.replace === "1") === replaceMode);
+  $("replaceNote").textContent = replaceMode
+    ? `Panondaki ${items.length} kayıt silinecek, yerine bu kayıtlar gelecek.`
+    : "Mevcut kayıtların durur, bunlar üzerine eklenir.";
+  renderReceived();
+}
+
+for (const b of $("replaceSeg").children) {
+  b.addEventListener("click", () => {
+    replaceMode = b.dataset.replace === "1";
+    resetChecks();
+  });
 }
 
 function renderReceived() {
@@ -529,7 +566,7 @@ function renderReceived() {
     if (x.title) info.append(el("b", "", x.title));
     info.append(el("span", "t", x.text.replace(/\s+/g, " ")));
     row.append(tick, info);
-    if (x.dup) row.append(el("em", "", "zaten var"));
+    if (x.dup && !replacing()) row.append(el("em", "", "zaten var"));
     row.addEventListener("click", () => {
       x.checked = !x.checked;
       row.classList.toggle("selected", x.checked);
@@ -542,22 +579,63 @@ function renderReceived() {
 
 function updateReceiveButton() {
   const n = received.filter((x) => x.checked).length;
-  $("addReceivedBtn").textContent = n ? `${n} kaydı panoma ekle` : "Kayıt seç";
-  $("addReceivedBtn").disabled = !n;
+  const btn = $("addReceivedBtn");
+  btn.textContent = !n ? "Kayıt seç" : replacing() && items.length ? `Panoyu değiştir · ${n} kayıt` : `${n} kaydı panoma ekle`;
+  btn.disabled = !n;
 }
 
 $("addReceivedBtn").addEventListener("click", async () => {
   const toAdd = received.filter((x) => x.checked);
   if (!toAdd.length) return;
+  const previous = items;
+  const replace = replacing() && previous.length > 0;
   const base = Date.now();
-  toAdd.forEach((x, i) => items.push({ ...newItem(x.title, x.text, x.color), createdAt: base - i }));
+  const fresh = toAdd.map((x, i) => ({ ...newItem(x.title, x.text, x.color), pinned: !!x.pinned, createdAt: base - i }));
+  items = replace ? fresh : [...previous, ...fresh];
   await persist();
   hideSheet();
   searchInput.value = "";
+  activeId = null;
   firstRender = true;
   render();
   scrollEl.scrollTo({ top: 0 });
-  toast(`${toAdd.length} kayıt eklendi`);
+  if (replace) {
+    toast(`Pano değiştirildi · ${fresh.length} kayıt`, {
+      action: {
+        label: "Geri al",
+        run: async () => {
+          items = previous;
+          await persist();
+          firstRender = true;
+          render();
+        }
+      }
+    });
+  } else {
+    toast(`${fresh.length} kayıt eklendi`);
+  }
+});
+
+/* ---------- Pano kodu ---------- */
+
+$("copyBoardBtn").addEventListener("click", async () => {
+  closeMenu();
+  if (!items.length) return toast("Panoda kayıt yok");
+  const code = await KPCodec.encode(visibleOrder(), "", { board: true });
+  if (await writeClipboard(code)) toast(`Pano kodu kopyalandı · ${items.length} kayıt`);
+});
+
+$("loadBoardBtn").addEventListener("click", async () => {
+  closeMenu();
+  openReceive();
+  // Panoda hazır bir kod varsa doğrudan önizle
+  try {
+    const clip = await navigator.clipboard.readText();
+    if (KPCodec.extractCode(clip)) {
+      $("receiveInput").value = clip;
+      preview();
+    }
+  } catch {}
 });
 
 /* ---------- Menü, tema, yedek ---------- */

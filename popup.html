@@ -135,16 +135,23 @@
   <section id="receiveSheet" class="sheet" inert>
     <div class="grab"></div>
     <div class="sheet-head">
-      <h2>Paylaşılan kayıtları al</h2>
+      <h2>Kod ile içe al</h2>
       <button type="button" class="tool" data-close><svg class="ic"><use href="#i-x"/></svg></button>
     </div>
     <div class="paste-zone">
-      <textarea id="receiveInput" class="field" rows="2" placeholder="Paylaşım linkini ya da KP1. ile başlayan kodu yapıştır" spellcheck="false"></textarea>
+      <textarea id="receiveInput" class="field" rows="2" placeholder="Pano kodunu ya da paylaşım linkini yapıştır" spellcheck="false"></textarea>
       <button type="button" id="receivePasteBtn" class="btn ghost sm"><svg class="ic"><use href="#i-clipboard"/></svg>Panodan yapıştır</button>
     </div>
     <p id="receiveError" class="note error" hidden></p>
     <div id="receivePreview" hidden>
       <p id="receiveTitle" class="label"></p>
+      <div id="replaceBox" hidden>
+        <div id="replaceSeg" class="seg two">
+          <button type="button" data-replace="1"><svg class="ic"><use href="#i-trash"/></svg>Eskileri sil</button>
+          <button type="button" data-replace="0"><svg class="ic"><use href="#i-plus"/></svg>Eskileri koru</button>
+        </div>
+        <p id="replaceNote" class="note"></p>
+      </div>
       <div id="receiveList" class="receive-list"></div>
       <button type="button" id="addReceivedBtn" class="btn cta wide">Seçilenleri ekle</button>
     </div>
@@ -159,6 +166,9 @@
       <button data-theme-value="dark"><svg class="ic"><use href="#i-moon"/></svg>Koyu</button>
     </div>
     <hr>
+    <button id="copyBoardBtn" class="menu-item"><svg class="ic"><use href="#i-copy"/></svg>Pano kodunu kopyala</button>
+    <button id="loadBoardBtn" class="menu-item"><svg class="ic"><use href="#i-clipboard"/></svg>Pano kodu yapıştır</button>
+    <hr>
     <button id="exportBtn" class="menu-item"><svg class="ic"><use href="#i-inbox"/></svg>Yedek indir <span>JSON</span></button>
     <button id="importBtn" class="menu-item"><svg class="ic"><use href="#i-upload"/></svg>Yedek yükle <span>JSON</span></button>
     <input type="file" id="importFile" accept="application/json" hidden>
@@ -166,7 +176,6 @@
 
   <div id="toast" class="toast"><span id="toastMsg"></span><button id="toastAction" hidden></button></div>
 
-  <script src="vendor/qrcode.js"></script>
   <script src="codec.js"></script>
   <script src="popup.js"></script>
 </body>

@@ -14,6 +14,7 @@ Chrome / Edge / Brave ve diğer Chromium tabanlı tarayıcılarda çalışan bir
 - **Sağ tık ile kaydet** – herhangi bir sayfada metni seç → sağ tık → “Kopyala Pano'ya kaydet”.
 - **Paylaş** – istediğin kayıtları seç; link ve **QR kod** oluşsun. Linki açan herkes kayıtları görür ve tek tıkla kopyalar; eklentisi olmayanlar bile.
 - **İçe al** – birinin paylaştığı linki ya da kodu yapıştır, istediğin kayıtları kendi panona ekle. Paylaşım sayfasında eklenti kuruluysa **“Panoma ekle”** butonu da çıkar.
+- **Pano kodu** – ⋯ menüsünden panonun tamamını tek bir kod olarak kopyala, başka bir tarayıcıda ya da bilgisayarda yapıştır. Eski kayıtlar silinsin mi kalsın mı diye sorar (varsayılan: silinsin), yanlışlıkla olursa “Geri al” var.
 - **Silmeyi geri al**, düzenleme, JSON yedeği.
 - **Açık / koyu / otomatik tema.**
 - **Kısayol** – `Alt + Shift + V` ile panoyu aç.
